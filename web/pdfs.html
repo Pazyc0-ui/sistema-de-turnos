@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <title>Archivos PDF del turno</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    body {
+      font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+      background: #f5f5f7;
+      color: #111;
+      margin: 0;
+      padding: 24px;
+    }
+    h2 {
+      font-size: 20px;
+      font-weight: 700;
+      margin-bottom: 16px;
+    }
+    .file-list {
+      background: #fff;
+      border-radius: 16px;
+      padding: 16px;
+      box-shadow: 0 6px 18px rgba(0,0,0,.05);
+      border: 1px solid #e5e5ea;
+    }
+    .file {
+      margin: 10px 0;
+      padding-bottom: 10px;
+      border-bottom: 1px solid #eee;
+    }
+    .file:last-child { border-bottom: none; }
+    a {
+      color: #0a84ff;
+      text-decoration: none;
+      font-weight: 500;
+    }
+    a:hover { text-decoration: underline; }
+    .meta {
+      color: #6e6e73;
+      font-size: 13px;
+    }
+    .error {
+      color: #ff3b30;
+      font-weight: 600;
+      margin-top: 20px;
+    }
+  </style>
+</head>
+<body>
+  <h2>Archivos PDF del turno</h2>
+  <div id="list" class="file-list">Cargando...</div>
+
+  <script>
+  (async () => {
+    const p = new URLSearchParams(location.search);
+    const id = p.get('id');
+    if (!id) {
+      document.getElementById('list').innerHTML = '<div class="error">Falta parámetro id.</div>';
+      return;
+    }
+
+    // Detectar backend local (misma red)
+    const base = (
+      window.VITE_API_BASE ||
+      localStorage.getItem('API_BASE') ||
+      (location.protocol + '//' + location.hostname + ':3000')
+    );
+
+    try {
+      const res = await fetch(base + '/api/turnos/' + id + '/adjuntos');
+      const data = await res.json();
+      if (!data.ok) throw new Error(data.error || 'Error');
+
+      const files = data.files || [];
+      if (!files.length) {
+        document.getElementById('list').innerHTML = '<div class="meta">Sin archivos PDF adjuntos.</div>';
+        return;
+      }
+
+      const html = files.map(f => {
+        const openUrl = base + '/api/files/' + f.id;
+        const dlUrl = base + '/api/files/' + f.id + '?download=1';
+        const sizeKB = Math.round(f.size_bytes / 1024);
+        return `
+          <div class="file">
+            📄 <strong>${f.filename}</strong> <span class="meta">(${sizeKB} KB)</span><br>
+            <a target="_blank" rel="noopener" href="${openUrl}">👁️ Ver</a> ·
+            <a href="${dlUrl}" download>⬇️ Descargar</a>
+          </div>
+        `;
+      }).join('');
+      document.getElementById('list').innerHTML = html;
+    } catch (err) {
+      document.getElementById('list').innerHTML = '<div class="error">No se pudieron cargar los archivos.</div>';
+      console.error(err);
+    }
+  })();
+  </script>
+</body>
+</html>
